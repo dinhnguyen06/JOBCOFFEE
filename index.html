@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CoffeeCare - Quản lý Nông nghiệp & 4C</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.5.1/mammoth.browser.min.js"></script>
+
+    <style>
+        :root {
+            --primary: #166534;
+            --primary-hover: #14532d;
+            --secondary: #dcfce7;
+            --accent: #f59e0b;
+            --bg: #f3f4f6;
+            --surface: #ffffff;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --border: #e5e7eb;
+            --danger: #ef4444;
+            --radius: 12px;
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; }
+        body { background: var(--bg); color: var(--text); line-height: 1.5; overflow-x: hidden; }
+
+        button { cursor: pointer; border: none; font-weight: 500; border-radius: 8px; transition: all 0.2s; font-size: 0.95rem; }
+        button:disabled { opacity: 0.6; cursor: not-allowed; }
+        .primary { background: var(--primary); color: white; padding: 10px 16px; }
+        .primary:hover { background: var(--primary-hover); }
+        .secondary { background: var(--secondary); color: var(--primary); padding: 10px 16px; }
+        .secondary:hover { background: #bbf7d0; }
+        .ghost { background: transparent; border: 1px solid var(--border); padding: 10px 16px; }
+        .ghost:hover { background: var(--bg); }
+        
+        input, select, textarea { 
+            width: 100%; padding: 10px 12px; border: 1px solid var(--border); 
+            border-radius: 8px; margin-top: 6px; font-size: 1rem; outline: none;
+            background: var(--surface);
+        }
+        input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 2px var(--secondary); }
+        .field { display: block; margin-bottom: 16px; font-weight: 500; font-size: 0.9rem; }
+        .hint { font-size: 0.8rem; color: var(--text-light); font-weight: normal; margin-top: 4px; display: block; }
+        .error { color: var(--danger); font-size: 0.85rem; margin-top: -8px; margin-bottom: 8px; min-height: 20px;}
+
+        .card { background: var(--surface); padding: 24px; border-radius: var(--radius); box-shadow: var(--shadow); }
+        .card h3 { margin-bottom: 16px; font-size: 1.1rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+        .grid { display: grid; gap: 16px; }
+        .grid.two { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+        .grid.three { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+        
+        .metric { text-align: center; }
+        .metric span { display: block; color: var(--text-light); font-size: 0.9rem; }
+        .metric strong { display: block; font-size: 2rem; color: var(--primary); margin: 8px 0; }
+        
+        .pill { display: inline-block; padding: 4px 10px; border-radius: 99px; font-size: 0.75rem; font-weight: 600; background: var(--secondary); color: var(--primary); margin-bottom: 8px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.9rem; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background: var(--bg); font-weight: 600; }
+
+        .auth-shell { display: flex; min-height: 100vh; }
+        .brand-panel { 
+            flex: 1; 
+            padding: 48px; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between;
+            background: linear-gradient(to right, rgba(22, 101, 52, 0.85), rgba(22, 101, 52, 0.4)), url('https://images.unsplash.com/photo-1524350876685-274059332603?q=80&w=2071&auto=format&fit=crop') center/cover;
+            color: white; 
+        }
+        .brand-panel h1 { font-size: 3rem; line-height: 1.2; margin: 24px 0; }
+        .brand-panel p { font-size: 1.2rem; opacity: 0.9; }
+        .brand-panel .pill { background: rgba(255,255,255,0.2); color: white; border: 1px solid rgba(255,255,255,0.4); }
+        .auth-panel { flex: 1; display: flex; align-items: center; justify-content: center; background: var(--surface); padding: 24px; }
+        .auth-box { width: 100%; max-width: 400px; }
+        .auth-box h2 { margin-bottom: 24px; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 24px; border-bottom: 1px solid var(--border); }
+        .tabs button { flex: 1; background: transparent; border-radius: 0; padding-bottom: 12px; color: var(--text-light); }
+        .tabs button.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+
+        .app-shell { display: flex; flex-direction: column; height: 100vh; }
+        .taskbar { 
+            background: linear-gradient(90deg, #166534 0%, #15803d 100%); 
+            color: white; 
+            padding: 0 24px; 
+            height: 64px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); 
+            z-index: 10;
+        }
+        .taskbar .logo { font-weight: 700; font-size: 1.2rem; display: flex; align-items: center; gap: 8px; color: white; }
+        .taskbar-nav { display: flex; gap: 8px; height: 100%; }
+        .taskbar-nav button { 
+            background: transparent; 
+            color: rgba(255, 255, 255, 0.7); 
+            border-radius: 0; 
+            height: 100%; 
+            padding: 0 16px; 
+            font-weight: 500; 
+            border-bottom: 3px solid transparent; 
+        }
+        .taskbar-nav button:hover { color: white; background: rgba(255, 255, 255, 0.1); }
+        .taskbar-nav button.active { color: white; border-bottom-color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+        .taskbar-user { display: flex; align-items: center; gap: 16px; }
+        .taskbar-user .ghost { border-color: rgba(255,255,255,0.4); color: white; }
+        .taskbar-user .ghost:hover { background: rgba(255,255,255,0.1); }
+        .taskbar-user .hint { color: rgba(255, 255, 255, 0.8); }
+        
+        .content { flex: 1; overflow-y: auto; padding: 32px 24px; }
+        .topbar { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 32px; }
+
+        .garden-board { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; background: var(--bg); padding: 8px; border-radius: 8px; margin-top: 16px;}
+        .plot-cell { aspect-ratio: 1; border-radius: 4px; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; padding: 0; transition: transform 0.1s;}
+        .plot-cell:hover { transform: scale(1.1); box-shadow: 0 2px 4px rgba(0,0,0,0.2); z-index: 2; }
+        .plot-cell.empty { background: white; border: 1px dashed var(--border); }
+        .plot-cell.coffee { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .plot-cell.shade { background: #fef3c7; color: #b45309; border: 1px solid #fde68a; }
+        .plot-cell.water { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+        .plot-cell.compost { background: #ffedd5; color: #c2410c; border: 1px solid #fed7aa; }
+        .plot-cell.path { background: #f3f4f6; color: #9ca3af; border: 1px solid #e5e7eb; }
+
+        .tool-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 24px; }
+        .tool-btn { background: var(--bg); border: 2px solid transparent; text-align: left; padding: 12px; }
+        .tool-btn.active { border-color: var(--primary); background: var(--secondary); }
+
+        .contract-paper {
+            background: #fff; padding: 48px; border-radius: 4px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1); max-width: 800px; margin: 0 auto;
+            font-family: 'Times New Roman', serif; color: #000;
+        }
+        .contract-paper h1, .contract-paper h2, .contract-paper h3 { text-align: center; margin-bottom: 8px; }
+        .contract-paper p { font-size: 1.1rem; line-height: 1.6; margin-bottom: 12px; }
+        .contract-paper .signature-area { display: flex; justify-content: space-between; margin-top: 48px; }
+        .contract-paper .signature-box { text-align: center; width: 200px; }
+
+        .chat-widget {
+            position: fixed; bottom: 24px; right: 24px; z-index: 1000;
+            display: flex; flex-direction: column; align-items: flex-end;
+        }
+        .chat-toggle {
+            width: 60px; height: 60px; border-radius: 50%; background: var(--primary);
+            color: white; font-size: 24px; display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 4px 15px rgba(22, 101, 52, 0.4); transition: transform 0.2s;
+        }
+        .chat-toggle:hover { transform: scale(1.05); }
+        .chat-container {
+            width: 350px; height: 500px; background: var(--surface);
+            border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            display: flex; flex-direction: column; margin-bottom: 16px;
+            overflow: hidden; opacity: 0; pointer-events: none; transform: translateY(20px);
+            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+        .chat-container.open { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        .chat-header {
+            background: var(--primary); color: white; padding: 16px;
+            display: flex; justify-content: space-between; align-items: center; font-weight: 600;
+        }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: #f9fafb; }
+        .msg { max-width: 85%; padding: 10px 14px; border-radius: 12px; font-size: 0.9rem; line-height: 1.4; word-wrap: break-word; }
+        .msg.bot { background: white; border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
+        .msg.user { background: var(--primary); color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .chat-input-area { padding: 12px; background: white; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+        .chat-input-area input { flex: 1; margin: 0; padding: 10px; border-radius: 20px; }
+        .chat-input-area button { border-radius: 50%; width: 42px; height: 42px; padding: 0; display: flex; align-items: center; justify-content: center; }
+
+        #toastBox {
+            visibility: hidden; min-width: 250px; background-color: #1f2937; color: #fff;
+            text-align: center; border-radius: 8px; padding: 12px 24px; position: fixed;
+            z-index: 10000; left: 50%; bottom: 30px; transform: translateX(-50%);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 0.95rem; font-weight: 500;
+        }
+        #toastBox.show { visibility: visible; animation: fadein 0.3s, fadeout 0.3s 2.7s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        #confirmModal {
+            display: none; position: fixed; z-index: 10001; left: 0; top: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.5); align-items: center; justify-content: center;
+        }
+        #confirmModal.show { display: flex; }
+        .modal-content {
+            background: white; padding: 24px; border-radius: 12px; width: 90%; max-width: 350px;
+            text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+        }
+        .modal-actions { display: flex; gap: 12px; justify-content: center; margin-top: 24px; }
+        .modal-actions button { flex: 1; }
+
+        @media (max-width: 768px) {
+            .auth-shell { flex-direction: column; }
+            .brand-panel { padding: 40px 24px; flex: none; min-height: 250px; }
+            .brand-panel h1 { font-size: 2.2rem; }
+            
+            .taskbar { 
+                padding: 12px 16px; 
+                height: auto; 
+                flex-wrap: wrap; 
+            }
+            .taskbar .logo { flex: 1 1 auto; font-size: 1.1rem; }
+            .taskbar-user { flex: 1 1 auto; justify-content: flex-end; gap: 8px;}
+            .taskbar-user .hint { display: none; }
+            .taskbar-user strong { font-size: 0.9rem; }
+            
+            /* Thanh menu vuốt ngang trên Mobile */
+            .taskbar-nav { 
+                order: 3; 
+                width: 100%; 
+                overflow-x: auto; 
+                margin-top: 12px; 
+                justify-content: flex-start; 
+                padding-bottom: 4px;
+                scrollbar-width: none; 
+                -ms-overflow-style: none;
+            }
+            .taskbar-nav::-webkit-scrollbar { display: none; }
+            .taskbar-nav button { white-space: nowrap; flex: 0 0 auto; padding: 8px 12px; border-bottom: 2px solid transparent; font-size: 0.9rem; }
+            
+            .content { padding: 16px 12px; }
+            .topbar { flex-direction: column; align-items: stretch; gap: 12px; margin-bottom: 20px;}
+            .topbar button { width: 100%; } 
+
+            .grid.two, .grid.three { grid-template-columns: 1fr; } 
+            
+            .card { padding: 16px; }
+            
+            table { display: block; overflow-x: auto; white-space: nowrap; } 
+            
+            /* Tối ưu Bản đồ trên Mobile */
+            #map { height: 320px !important; border-radius: 8px; } 
+            
+            /* Tối ưu Sơ đồ lưới vườn trên Mobile */
+            .garden-board { gap: 1px; padding: 4px; }
+            .plot-cell { font-size: 0.8rem; border-radius: 2px; }
+            
+            /* Tối ưu nút công cụ */
+            .tool-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .tool-btn { padding: 8px; font-size: 0.85rem; }
+            
+            .contract-paper { padding: 20px 16px; margin: 0; }
+            .contract-paper .signature-area { flex-direction: column; gap: 30px; align-items: center; margin-top: 24px;}
+            
+            /* Tối ưu Box Chat tràn màn hình mượt mà trên điện thoại */
+            .chat-widget { right: 16px; bottom: 16px; z-index: 9999; }
+            .chat-container { 
+                width: calc(100vw - 32px); 
+                height: calc(100vh - 100px); 
+                max-height: 450px; 
+                bottom: 70px; right: 0;
+            }
+            .chat-toggle { width: 55px; height: 55px; font-size: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app"></div>
+    
+    <div class="chat-widget" id="chatWidgetContainer" style="display: none;">
+        <div class="chat-container" id="chatContainer">
+            <div class="chat-header">
+                <span>Trợ lý AI CoffeeCare</span>
+                <button class="ghost" id="closeChat" style="border:none; padding:4px; color:white;">✕</button>
+            </div>
+            <div class="chat-messages" id="chatMessages"></div>
+            <form class="chat-input-area" id="chatForm">
+                <input name="question" placeholder="Nhắn tin cho AI..." autocomplete="off" />
+                <button class="primary" type="submit">➤</button>
+            </form>
+        </div>
+        <button class="chat-toggle" id="toggleChat">💬</button>
+    </div>
+
+    <div id="toastBox">Đây là thông báo</div>
+    <div id="confirmModal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 12px; font-size: 1.1rem;" id="confirmText">Bạn có chắc chắn không?</h3>
+            <div class="modal-actions">
+                <button class="ghost" id="btnCancelConfirm">Hủy bỏ</button>
+                <button class="primary" style="background: var(--danger);" id="btnOkConfirm">Đồng ý xóa</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==== CẤU HÌNH API GEMINI ====
+        const GEMINI_API_KEY = "ĐIỀN_API_KEY_CỦA_BẠN_VÀO_ĐÂY"; 
+        
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.worker.min.js';
+
+        const icons = { coffee: "☕", shade: "🌳", water: "💧", compost: "♻️", path: "🛣️", empty: "◻️" };
+        const tools = [
+            { id: "coffee", label: "Cà phê", detail: "Cây chính" },
+            { id: "shade", label: "Che bóng", detail: "Sinh thái" },
+            { id: "water", label: "Nước", detail: "Hồ/Suối" },
+            { id: "compost", label: "Hữu cơ", detail: "Ủ phân" },
+            { id: "path", label: "Lối đi", detail: "Quản lý" },
+            { id: "empty", label: "Xóa", detail: "Ô trống" }
+        ];
+
+        const defaultUsers = [{ username: "admin", password: "1234", role: "admin", createdAt: "2026-07-03" }];
+        
+        const defaultGarden = {
+            area: 1, plantSpacing: 3, age: 2020, yieldTarget: 2.5, soil: "medium", organicMatter: "medium",
+            cells: Array(96).fill("empty").map((_, i) => {
+                if ([14, 20, 39, 45, 70, 76].includes(i)) return "shade";
+                if ([2, 3, 4, 5, 6, 7].includes(i)) return "water";
+                if ([85, 86, 87].includes(i)) return "compost";
+                if (i % 12 === 0 || i % 12 === 11) return "path";
+                return i % 2 === 0 ? "coffee" : "empty";
+            })
+        };
+
+        const state = {
+            user: null,
+            view: "home",
+            authMode: "login",
+            selectedTool: "coffee",
+            users: load("users", defaultUsers),
+            garden: load("garden", defaultGarden),
+            knowledgeBase: load("knowledgeBase", ""),
+            lots: load("lots", []),
+            evidence: load("evidence", { water: [], energy: [], soil: [], pesticide: [], fertilizer: [] }),
+            chatHistory: load("chatHistory", [{ by: "bot", text: "Chào bạn. Tôi là trợ lý AI nông nghiệp. Tôi có thể giúp gì cho bạn hôm nay?" }])
+        };
+
+        let mapInstance = null;
+        let polygonLayer = null;
+        let locationMarker = null;
+        let mapPoints = [];
+        let isChatOpen = false;
+
+        function showMessage(msg) {
+            const toast = document.getElementById("toastBox");
+            toast.textContent = msg;
+            toast.className = "show";
+            setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+        function askConfirm(msg, callback) {
+            const modal = document.getElementById("confirmModal");
+            document.getElementById("confirmText").textContent = msg;
+            modal.classList.add("show");
+            
+            document.getElementById("btnOkConfirm").onclick = () => {
+                modal.classList.remove("show");
+                callback();
+            };
+            document.getElementById("btnCancelConfirm").onclick = () => {
+                modal.classList.remove("show");
+            };
+        }
+
+        function load(key, fallback) {
+            try { return JSON.parse(localStorage.getItem(`coffeecare-${key}`)) || fallback; } 
+            catch { return fallback; }
+        }
+        function save(key, value) { localStorage.setItem(`coffeecare-${key}`, JSON.stringify(value)); }
+
+        function render() {
+            const root = document.querySelector("#app");
+            root.innerHTML = state.user ? appShell() : authShell();
+            
+            const chatWidget = document.querySelector("#chatWidgetContainer");
+            if(state.user) {
+                chatWidget.style.display = "flex";
+                renderChatMessages();
+            } else {
+                chatWidget.style.display = "none";
+            }
+            
+            bindEvents();
+            
+            if(state.user && state.view === "gardenProfile") {
+                setTimeout(initMap, 100);
+            }
+        }
+
+        function authShell() {
+            return `
+                <section class="auth-shell">
+                    <div class="brand-panel">
+                        <div class="logo" style="font-size:1.5rem; font-weight:bold; display:flex; align-items:center; gap:8px;">
+                            <span style="font-size: 2rem;">☕</span><span>CoffeeCare</span>
+                        </div>
+                        <div>
+                            <h1>Quản lý canh tác<br>Nông nghiệp thông minh</h1>
+                            <p>Tối ưu chi phí, nâng cao chất lượng và dễ dàng số hóa hồ sơ nông nghiệp.</p>
+                        </div>
+                    </div>
+                    <div class="auth-panel">
+                        <form class="auth-box" id="authForm">
+                            <div class="tabs">
+                                <button type="button" data-auth="login" class="${state.authMode === "login" ? "active" : ""}">Đăng nhập</button>
+                                <button type="button" data-auth="register" class="${state.authMode === "register" ? "active" : ""}">Đăng ký</button>
+                            </div>
+                            <h2>${state.authMode === "login" ? "Chào mừng quay lại" : "Tạo tài khoản nông hộ"}</h2>
+                            <label class="field">Tên đăng nhập<input name="username" required autocomplete="username" /></label>
+                            <label class="field">Mật khẩu<input name="password" type="password" required autocomplete="current-password"/></label>
+                            ${state.authMode === "register" ? '<label class="field">Tên vườn<input name="farmName" placeholder="Ví dụ: Vườn Chú Ba" required/></label>' : ""}
+                            <p class="error" id="authError"></p>
+                            <button class="primary" style="width:100%">${state.authMode === "login" ? "Đăng nhập" : "Đăng ký"}</button>
+                        </form>
+                    </div>
+                </section>
+            `;
+        }
+
+        function appShell() {
+            const nav = state.user.role === "admin"
+                ? [
+                    ["admin", "Dữ liệu AI"],
+                    ["users", "Người dùng"]
+                  ]
+                : [
+                    ["home", "Trang chủ"],
+                    ["gardenProfile", "Hồ sơ vườn"],
+                    ["revenue", "Dự đoán DT"],
+                    ["evidence", "Nhật ký"],
+                    ["trace", "Truy xuất lô"],
+                    ["contract", "Hợp đồng"]
+                  ];
+            return `
+                <section class="app-shell">
+                    <header class="taskbar">
+                        <div class="logo"><span>☕</span><span>CoffeeCare</span></div>
+                        <nav class="taskbar-nav">
+                            ${nav.map(([id, label]) => `<button class="${state.view === id ? "active" : ""}" data-view="${id}">${label}</button>`).join("")}
+                        </nav>
+                        <div class="taskbar-user">
+                            <div>
+                                <strong style="display:block; line-height:1">${state.user.username}</strong>
+                                <span class="hint" style="margin:0; color:rgba(255,255,255,0.8);">${state.user.role === "admin" ? "Admin" : "Nông hộ"}</span>
+                            </div>
+                            <button class="ghost" id="logout">Thoát</button>
+                        </div>
+                    </header>
+                    <section class="content">
+                        ${renderView()}
+                    </section>
+                </section>
+            `;
+        }
+
+        function renderView() {
+            if (state.view === "home") return homeView();
+            if (state.view === "admin") return adminView();
+            if (state.view === "users") return usersView();
+            if (state.view === "gardenProfile") return gardenProfileView();
+            if (state.view === "revenue") return revenueView();
+            if (state.view === "evidence") return evidenceView();
+            if (state.view === "trace") return traceView();
+            if (state.view === "contract") return contractView();
+            return homeView();
+        }
+
+        function homeView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Tổng quan</span><h2>Tiêu chuẩn 4C là gì?</h2></div>
+                </div>
+                <div class="card" style="margin-bottom: 24px; background: linear-gradient(to right, #166534, #15803d); color: white;">
+                    <h3 style="border-bottom: 1px solid rgba(255,255,255,0.2); margin-bottom: 16px; padding-bottom: 8px; color: white;">Giới thiệu chung</h3>
+                    <p style="font-size: 1.1rem; line-height: 1.6;"><strong>4C (Common Code for the Coffee Community)</strong> là hệ thống chứng nhận độc lập hàng đầu toàn cầu về canh tác và chế biến cà phê bền vững. 4C hướng tới một chuỗi cung ứng minh bạch, không phá rừng, và đảm bảo sinh kế cho người nông dân.</p>
+                </div>
+                <div class="grid three">
+                    <div class="card" style="border-top: 4px solid #3b82f6;">
+                        <h3 style="display: flex; align-items: center; gap: 8px;">📈 Kinh tế</h3>
+                        <ul style="padding-left: 20px; color: var(--text-light); margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+                            <li>Tăng cường truy xuất nguồn gốc (Traceability).</li>
+                            <li>Tiếp cận thị trường toàn cầu dễ dàng hơn.</li>
+                            <li>Nâng cao năng suất và chất lượng sản phẩm.</li>
+                            <li>Đảm bảo thu nhập công bằng và ổn định.</li>
+                        </ul>
+                    </div>
+                    <div class="card" style="border-top: 4px solid #f59e0b;">
+                        <h3 style="display: flex; align-items: center; gap: 8px;">🤝 Xã hội</h3>
+                        <ul style="padding-left: 20px; color: var(--text-light); margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+                            <li>Nghiêm cấm lao động trẻ em và lao động cưỡng bức.</li>
+                            <li>Đảm bảo điều kiện làm việc an toàn, vệ sinh.</li>
+                            <li>Tôn trọng quyền con người và bình đẳng giới.</li>
+                            <li>Tự do hiệp hội và thương lượng tập thể.</li>
+                        </ul>
+                    </div>
+                    <div class="card" style="border-top: 4px solid #10b981;">
+                        <h3 style="display: flex; align-items: center; gap: 8px;">🌿 Môi trường</h3>
+                        <ul style="padding-left: 20px; color: var(--text-light); margin-top: 12px; display: flex; flex-direction: column; gap: 8px;">
+                            <li><strong>Không phá rừng</strong> hoặc xâm phạm khu bảo tồn.</li>
+                            <li>Bảo vệ đa dạng sinh học và các loài nguy cấp.</li>
+                            <li>Quản lý hóa chất nông nghiệp an toàn.</li>
+                            <li>Bảo vệ nguồn nước và chống xói mòn đất.</li>
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+
+        function gardenProfileView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Nông hộ</span><h2>Hồ sơ vườn & Bản đồ GPS</h2></div>
+                </div>
+                
+                <div class="card" style="margin-bottom: 24px; padding: 12px;">
+                    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 12px; padding: 0 8px; gap: 12px;">
+                        <h3 style="margin:0; border:none; padding:0;">1. Định vị & Khoanh vùng đất</h3>
+                        <div style="display: flex; gap: 8px;">
+                            <button class="primary" id="btnLocateMe" style="font-size: 0.85rem; padding: 6px 12px;">📍 Định vị GPS</button>
+                            <button class="ghost" id="btnClearMap" style="font-size: 0.85rem; padding: 6px 12px; border-color: var(--danger); color: var(--danger);">🗑️ Vẽ lại</button>
+                        </div>
+                    </div>
+                    <div id="map" style="height: 400px; width: 100%; border-radius: 8px; z-index: 1;"></div>
+                    
+                    <div style="margin-top: 16px; padding: 0 8px;">
+                        <p class="hint"><strong>Hướng dẫn:</strong> Bấm <b>"Định vị GPS"</b> để tìm vị trí của bạn. Sau đó chạm vào bản đồ bao quanh ranh giới khu đất để AI phân tích.</p>
+                        <div id="landAnalysisResult" style="display: none; margin-top: 12px; padding: 16px; background: var(--secondary); border: 1px solid #bbf7d0; border-radius: 8px;">
+                            <h4 style="margin-bottom: 8px; color: var(--primary);">✅ Kết quả phân tích không gian (AI)</h4>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; font-size: 0.9rem;">
+                                <div><strong>Diện tích thực tế:</strong> <span id="calcArea" style="font-weight:bold; color:var(--primary);">...</span> ha</div>
+                                <div><strong>Loại đất:</strong> <span style="color: #15803d; font-weight: 600;">Đất canh tác nông nghiệp</span></div>
+                                <div><strong>Cảnh báo phá rừng:</strong> <span style="color: #15803d;">Không phát hiện</span></div>
+                                <div><strong>Vùng đệm sinh thái:</strong> <span style="color: #b45309;">Gần ranh giới đất rừng</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid two">
+                    <div class="card toolbar">
+                        <h3>2. Thông số Sơ đồ</h3>
+                        <label class="field">Diện tích thực tế (ha)<input type="number" min="0.01" step="0.01" name="area" value="${state.garden.area}" /></label>
+                        <label class="field">Khoảng cách (m)<input type="number" min="1.5" step="0.1" name="plantSpacing" value="${state.garden.plantSpacing}" /></label>
+                        <label class="field">Năm trồng cà phê<input type="number" min="1990" max="2026" step="1" name="age" value="${state.garden.age}" /></label>
+                        <label class="field">Năng suất mục tiêu (tấn/ha)<input type="number" min="0.5" step="0.1" name="yieldTarget" value="${state.garden.yieldTarget}" /></label>
+                        <button class="primary" id="saveGarden" style="margin-top:16px; width:100%;">Lưu thông số</button>
+                        
+                        <h3 style="margin-top:32px;">Công cụ vẽ bản đồ phụ</h3>
+                        <div class="tool-grid">
+                            ${tools.map(t => `<button class="tool-btn ${state.selectedTool === t.id ? "active" : ""}" data-tool="${t.id}"><strong>${icons[t.id]} ${t.label}</strong><br><span class="hint">${t.detail}</span></button>`).join("")}
+                        </div>
+                    </div>
+                    <div class="card">
+                        <h3>3. Sơ đồ lưới minh họa</h3>
+                        <div class="garden-board">
+                            ${state.garden.cells.map((cell, i) => `<button class="plot-cell ${cell}" data-cell="${i}">${icons[cell]}</button>`).join("")}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function revenueView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Nông hộ</span><h2>Dự đoán doanh thu</h2></div>
+                </div>
+                <div class="grid two">
+                    <div class="card">
+                        <h3>Bảng tính dự kiến</h3>
+                        <form id="revenueForm">
+                            <label class="field">Giá bán dự kiến (VNĐ/kg nhân)<input type="number" name="price" value="80000" required/></label>
+                            <label class="field">Chi phí phân bón/ha (VNĐ)<input type="number" name="costFert" value="25000000" required/></label>
+                            <label class="field">Chi phí nhân công/ha (VNĐ)<input type="number" name="costLabor" value="20000000" required/></label>
+                            <label class="field">Chi phí khác/ha (VNĐ)<input type="number" name="costOther" value="5000000" required/></label>
+                            <button class="primary" type="submit" style="margin-top:16px;">Tính toán</button>
+                        </form>
+                    </div>
+                    <div class="card" id="revenueResult">
+                        <h3>Kết quả phân tích</h3>
+                        <p class="hint">Nhập số liệu và bấm Tính toán để xem.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function evidenceView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Nông hộ</span><h2>Quản lý nhật ký (Minh chứng)</h2></div>
+                </div>
+                <div class="grid two">
+                    <div class="card">
+                        <h3>Ghi chép nhật ký mới</h3>
+                        <form id="evidenceForm">
+                            <label class="field">Loại nhật ký
+                                <select name="type" id="evidenceTypeSelect">
+                                    <option value="water">Nhật ký Nước & Nước thải</option>
+                                    <option value="energy">Năng lượng xanh</option>
+                                    <option value="soil">Đất & Chống xói mòn</option>
+                                    <option value="pesticide">Thuốc BVTV (IBM)</option>
+                                    <option value="fertilizer">Nhật ký Phân bón</option>
+                                </select>
+                            </label>
+                            <label class="field">Mô tả ngắn/Nội dung<input name="desc" placeholder="VD: Lấy nước từ giếng khoan số 1..." required/></label>
+                            
+                            <label class="field">Chụp ảnh thực địa
+                                <div id="evidenceImageDropzone" style="border: 2px dashed var(--border); border-radius: 8px; padding: 24px; text-align: center; cursor: pointer; margin-top: 8px; background: #f9fafb; transition: all 0.2s;">
+                                    <div id="evidenceImagePlaceholder">
+                                        <span style="font-size: 2.5rem;">📸</span>
+                                        <p style="margin-top: 8px; font-weight: 500; color: var(--primary);">Nhấn vào đây để mở Camera chụp ảnh</p>
+                                    </div>
+                                    <img id="evidenceImagePreview" style="display: none; max-width: 100%; max-height: 200px; border-radius: 8px; margin: 0 auto; box-shadow: var(--shadow);">
+                                </div>
+                                <input type="file" name="image" id="evidenceImageInput" accept="image/*" capture="environment" style="display: none;">
+                            </label>
+                            
+                            <div id="aiScanArea" style="display:none; background:var(--secondary); padding:16px; border-radius:8px; margin-bottom:16px; border:1px solid #bbf7d0;">
+                                <strong>🤖 Quét vỏ phân bón bằng AI</strong>
+                                <p class="hint" style="margin-bottom:8px;">Chụp ảnh bao phân bón, AI sẽ tự đọc tên phân, liều lượng và tự động điền vào nhật ký.</p>
+                                <button type="button" class="primary" id="btnScanFert">Quét ảnh bằng AI</button>
+                                <p id="scanStatus" class="hint"></p>
+                            </div>
+
+                            <button class="primary" type="submit">Lưu nhật ký</button>
+                        </form>
+                    </div>
+                    <div class="card">
+                        <h3>Hồ sơ đã lưu</h3>
+                        <div style="max-height:400px; overflow-y:auto;">
+                            ${Object.keys(state.evidence).map(type => {
+                                const list = state.evidence[type];
+                                if(list.length === 0) return '';
+                                const labels = {water:"Nước", energy:"Năng lượng", soil:"Đất", pesticide:"BVTV", fertilizer:"Phân bón"};
+                                return `<h4>${labels[type]}</h4><ul style="margin-bottom:16px; padding-left:20px; font-size:0.9rem;">
+                                    ${list.map(e => `
+                                        <li style="margin-bottom:8px">
+                                            <strong>${e.date}:</strong> ${e.desc}
+                                            ${e.image ? `<br><img src="${e.image}" style="max-width:100px; max-height:100px; border-radius:4px; margin-top:4px; border:1px solid #ccc;">` : ''}
+                                        </li>`).join("")}
+                                </ul>`;
+                            }).join("") || "<p class='hint'>Chưa có dữ liệu nhật ký.</p>"}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function traceView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Nông hộ</span><h2>Truy xuất mã lô</h2></div>
+                </div>
+                <div class="grid two">
+                    <div class="card">
+                        <h3>Tạo mã lô thu hoạch</h3>
+                        <form id="lotForm">
+                            <label class="field">Mã lô (Tự tạo)<input name="code" placeholder="VD: L01-2026" required/></label>
+                            <label class="field">Ngày thu hoạch<input type="date" name="date" required/></label>
+                            <label class="field">Sản lượng (kg quả tươi)<input type="number" name="volume" required/></label>
+                            <button class="primary" type="submit">Lưu lô</button>
+                        </form>
+                    </div>
+                    <div class="card">
+                        <h3>Danh sách lô</h3>
+                        <table class="table">
+                            <thead><tr><th>Mã lô</th><th>Ngày TH</th><th>Khối lượng</th></tr></thead>
+                            <tbody>${state.lots.map(l => `<tr><td>${l.code}</td><td>${l.date}</td><td>${l.volume} kg</td></tr>`).join("")}</tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        function contractView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Nông hộ</span><h2>Hợp đồng lao động</h2></div>
+                </div>
+                <div class="grid" style="gap:24px;">
+                    <div class="card" style="background:var(--secondary); border:1px solid var(--primary);">
+                        <h3>Tạo nhanh bằng ảnh CCCD</h3>
+                        <p class="hint" style="margin-bottom:16px;">Chụp ảnh CCCD của người lao động. AI sẽ đọc thông tin, kiểm tra tuổi (>18) và tự động điền vào mẫu hợp đồng chuẩn bên dưới.</p>
+                        <input type="file" id="cccdImage" accept="image/*" capture="environment">
+                        <button class="primary" id="btnScanCCCD" style="margin-top:12px;">Tạo hợp đồng tự động</button>
+                        <p id="cccdStatus" class="hint" style="margin-top:8px; color:var(--primary); font-weight:bold;"></p>
+                    </div>
+                    
+                    <div class="contract-paper" id="contractPaper">
+                        <h3>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</h3>
+                        <h4 style="text-align:center; margin-bottom: 24px;">Độc lập - Tự do - Hạnh phúc</h4>
+                        <h2>HỢP ĐỒNG LAO ĐỘNG</h2>
+                        <p style="text-align:center; margin-bottom: 32px; font-style:italic;">(Phù hợp tiêu chuẩn lao động 4C)</p>
+                        
+                        <p><strong>Bên A (Người sử dụng lao động):</strong> ${state.user?.farmName || "Chủ vườn"}</p>
+                        <p><strong>Đại diện:</strong> ${state.user?.username}</p>
+                        <hr style="margin:16px 0; border:none; border-top:1px dashed #ccc;">
+                        <p><strong>Bên B (Người lao động):</strong> <span id="c_name">...................................................</span></p>
+                        <p><strong>Sinh ngày:</strong> <span id="c_dob">...................................................</span></p>
+                        <p><strong>Số CCCD:</strong> <span id="c_id">...................................................</span></p>
+                        <p><strong>Đủ điều kiện lao động (>18 tuổi):</strong> <span id="c_check" style="font-weight:bold;">.........</span></p>
+                        
+                        <p style="margin-top:24px;">Hai bên thỏa thuận ký kết hợp đồng lao động thời vụ với các điều khoản đảm bảo an toàn, không sử dụng lao động trẻ em, không cưỡng bức lao động và trả lương công bằng theo quy định chuẩn 4C.</p>
+                        
+                        <div class="signature-area">
+                            <div class="signature-box">
+                                <strong>ĐẠI DIỆN BÊN A</strong><br><br><br><br>
+                                <span>${state.user?.username}</span>
+                            </div>
+                            <div class="signature-box">
+                                <strong>NGƯỜI LAO ĐỘNG</strong><br><br><br><br>
+                                <span>(Ký, ghi rõ họ tên)</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function adminView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Quản trị</span><h2>Cơ sở dữ liệu cho AI</h2></div>
+                </div>
+                <div class="grid two">
+                    <div class="card">
+                        <h3>Tải tài liệu lên</h3>
+                        <p class="hint" style="margin-bottom:12px;">Hỗ trợ file .txt, .csv, .docx, .pdf</p>
+                        <input type="file" id="fileUpload" accept=".txt,.csv,.docx,.pdf" style="margin-bottom:16px;">
+                        <button class="secondary" id="btnReadFile">Đọc nội dung tệp</button>
+                        <p id="fileReadStatus" class="hint" style="color:var(--primary); margin-top:8px;"></p>
+                        <hr style="margin:24px 0; border:none; border-top:1px solid var(--border)">
+                        <p class="hint">Nội dung trong ô bên phải sẽ được AI đọc để trả lời cho nông dân. Đảm bảo thông tin chuẩn xác.</p>
+                    </div>
+                    <div class="card">
+                        <form id="knowledgeForm">
+                            <label class="field">
+                                Nội dung tài liệu đang có:
+                                <textarea id="aiKnowledgeInput" style="height:250px;">${state.knowledgeBase}</textarea>
+                            </label>
+                            <div style="display:flex; gap:1rem; align-items:center;">
+                                <button class="primary" type="submit">Lưu tài liệu cho AI</button>
+                                <button type="button" class="ghost" id="btnClearKnowledge" style="color:var(--danger); border-color:var(--danger)">Xóa sạch dữ liệu</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            `;
+        }
+
+        function usersView() {
+            return `
+                <div class="topbar">
+                    <div><span class="pill">Quản trị</span><h2>Danh sách người dùng</h2></div>
+                </div>
+                <div class="card">
+                    <table class="table">
+                        <thead><tr><th>Tên</th><th>Vai trò</th><th>Vườn</th><th>Ngày tạo</th></tr></thead>
+                        <tbody>${state.users.map(u => `<tr><td>${u.username}</td><td>${u.role}</td><td>${u.farmName || "-"}</td><td>${u.createdAt || "-"}</td></tr>`).join("")}</tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function bindEvents() {
+            document.querySelectorAll("[data-auth]").forEach(btn => {
+                btn.addEventListener("click", () => { state.authMode = btn.dataset.auth; render(); });
+            });
+
+            document.querySelector("#authForm")?.addEventListener("submit", e => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                const username = data.username.trim(), password = data.password.trim();
+                const error = document.querySelector("#authError");
+                
+                if (state.authMode === "register") {
+                    if (state.users.some(u => u.username === username)) return error.textContent = "Tên đăng nhập đã tồn tại.";
+                    const user = { username, password, role: "user", farmName: data.farmName || "", createdAt: new Date().toISOString().slice(0, 10) };
+                    state.users.push(user); save("users", state.users);
+                    state.user = user; state.view = "home"; render(); return;
+                }
+                
+                const found = state.users.find(u => u.username === username && u.password === password);
+                if (!found) return error.textContent = "Sai tài khoản hoặc mật khẩu.";
+                state.user = found; state.view = found.role === "admin" ? "admin" : "home"; render();
+            });
+
+            document.querySelectorAll("[data-view]").forEach(btn => {
+                btn.addEventListener("click", () => { state.view = btn.dataset.view; render(); });
+            });
+            document.querySelector("#logout")?.addEventListener("click", () => { state.user = null; state.view = "home"; render(); });
+
+            // Admin Knowledge
+            document.querySelector("#btnReadFile")?.addEventListener("click", async () => {
+                const fileInput = document.querySelector("#fileUpload");
+                const status = document.querySelector("#fileReadStatus");
+                const textArea = document.querySelector("#aiKnowledgeInput");
+                if(!fileInput.files.length) return showMessage("Vui lòng chọn 1 file trước!");
+                
+                const file = fileInput.files[0];
+                status.textContent = "Đang xử lý file...";
+                try {
+                    let text = "";
+                    if(file.name.endsWith('.txt') || file.name.endsWith('.csv')) {
+                        text = await file.text();
+                    } else if (file.name.endsWith('.docx')) {
+                        text = await readWord(file);
+                    } else if (file.name.endsWith('.pdf')) {
+                        text = await readPDF(file);
+                    } else {
+                        throw new Error("Định dạng file không hỗ trợ.");
+                    }
+                    
+                    textArea.value = text + "\n\n" + textArea.value;
+                    status.textContent = "Đã trích xuất thành công! Hãy bấm Lưu tài liệu.";
+                } catch(e) {
+                    status.textContent = "Lỗi khi đọc file: " + e.message;
+                }
+            });
+
+            document.querySelector("#knowledgeForm")?.addEventListener("submit", e => {
+                e.preventDefault();
+                state.knowledgeBase = document.querySelector("#aiKnowledgeInput").value;
+                save("knowledgeBase", state.knowledgeBase);
+                showMessage("Đã lưu tài liệu AI thành công!");
+            });
+
+            document.querySelector("#btnClearKnowledge")?.addEventListener("click", () => {
+                askConfirm("Bạn có chắc chắn muốn xóa toàn bộ nội dung tài liệu AI này không?", () => {
+                    document.querySelector("#aiKnowledgeInput").value = "";
+                    state.knowledgeBase = "";
+                    save("knowledgeBase", "");
+                    showMessage("Đã xóa sạch tài liệu!");
+                });
+            });
+
+            // Map GPS & Clear Map
+            document.querySelector("#btnLocateMe")?.addEventListener("click", () => {
+                const btn = document.querySelector("#btnLocateMe");
+                btn.innerHTML = "⏳ Đang kết nối vệ tinh..."; 
+                btn.disabled = true;
+
+                const handleSuccess = (lat, lng) => {
+                    btn.innerHTML = "📍 Định vị GPS"; 
+                    btn.disabled = false;
+                    if(mapInstance) {
+                        mapInstance.flyTo([lat, lng], 18, { duration: 1.5 }); 
+                        if(locationMarker) mapInstance.removeLayer(locationMarker);
+                        
+                        locationMarker = L.marker([lat, lng])
+                            .addTo(mapInstance)
+                            .bindPopup("<b>📍 Vị trí của bạn</b><br>Hãy chạm vào bản đồ để vẽ ranh giới khu đất.")
+                            .openPopup();
+                    }
+                };
+
+                if (!navigator.geolocation) {
+                    showMessage("Trình duyệt không hỗ trợ chức năng định vị GPS.");
+                    btn.innerHTML = "📍 Định vị GPS"; btn.disabled = false;
+                    return;
+                }
+                
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => handleSuccess(pos.coords.latitude, pos.coords.longitude),
+                    (err) => {
+                        let errorMsg = "Lỗi không xác định.";
+                        if(err.code === 1) errorMsg = "Bị chặn quyền truy cập vị trí (Hoặc không dùng HTTPS).";
+                        else if(err.code === 2) errorMsg = "Không thể bắt được sóng GPS.";
+                        else if(err.code === 3) errorMsg = "Quá thời gian chờ.";
+                        
+                        showMessage(`❌ LỖI GPS: ${errorMsg}\nVui lòng chạy web trên HTTPS hoặc Localhost.`);
+                        btn.innerHTML = "📍 Định vị GPS"; btn.disabled = false;
+                    },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 } 
+                );
+            });
+
+            document.querySelector("#btnClearMap")?.addEventListener("click", () => {
+                if(mapInstance) {
+                    mapPoints = [];
+                    if(polygonLayer) {
+                        mapInstance.removeLayer(polygonLayer);
+                        polygonLayer = null;
+                    }
+                    const analysisDiv = document.querySelector("#landAnalysisResult");
+                    if(analysisDiv) analysisDiv.style.display = "none";
+                }
+            });
+
+            // Garden Grid
+            document.querySelectorAll("[data-tool]").forEach(btn => {
+                btn.addEventListener("click", () => { state.selectedTool = btn.dataset.tool; render(); });
+            });
+            document.querySelectorAll("[data-cell]").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    state.garden.cells[Number(btn.dataset.cell)] = state.selectedTool;
+                    save("garden", state.garden); render();
+                });
+            });
+            document.querySelector("#saveGarden")?.addEventListener("click", () => {
+                const inputs = document.querySelectorAll("#saveGarden ~ * [name], .toolbar [name]");
+                inputs.forEach(i => state.garden[i.name] = Number(i.value));
+                save("garden", state.garden); showMessage("Đã lưu thông số vườn.");
+            });
+
+            // Revenue
+            document.querySelector("#revenueForm")?.addEventListener("submit", e => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                const yieldKg = state.garden.yieldTarget * 1000; 
+                const area = state.garden.area;
+                const totalRevenue = yieldKg * area * Number(data.price);
+                const totalCost = area * (Number(data.costFert) + Number(data.costLabor) + Number(data.costOther));
+                const profit = totalRevenue - totalCost;
+                
+                document.querySelector("#revenueResult").innerHTML = `
+                    <h3>Kết quả phân tích</h3>
+                    <table class="table">
+                        <tr><td>Tổng sản lượng dự kiến</td><td><strong>${(yieldKg * area).toLocaleString()} kg</strong></td></tr>
+                        <tr><td>Tổng doanh thu</td><td><strong>${totalRevenue.toLocaleString()} VNĐ</strong></td></tr>
+                        <tr><td>Tổng chi phí</td><td><strong>${totalCost.toLocaleString()} VNĐ</strong></td></tr>
+                        <tr><td>Lợi nhuận ước tính</td><td style="color:${profit > 0 ? 'var(--primary)' : 'var(--danger)'}; font-weight:bold; font-size:1.2rem;">${profit.toLocaleString()} VNĐ</td></tr>
+                    </table>
+                `;
+            });
+
+            // Evidence Photo Capture
+            const evidenceTypeSelect = document.querySelector("#evidenceTypeSelect");
+            const aiScanArea = document.querySelector("#aiScanArea");
+            evidenceTypeSelect?.addEventListener("change", (e) => {
+                if(e.target.value === "fertilizer") aiScanArea.style.display = "block";
+                else aiScanArea.style.display = "none";
+            });
+
+            const evidenceImageDropzone = document.querySelector("#evidenceImageDropzone");
+            const evidenceImageInput = document.querySelector("#evidenceImageInput");
+            const evidenceImagePreview = document.querySelector("#evidenceImagePreview");
+            const evidenceImagePlaceholder = document.querySelector("#evidenceImagePlaceholder");
+
+            if (evidenceImageDropzone && evidenceImageInput) {
+                evidenceImageDropzone.addEventListener("click", () => evidenceImageInput.click());
+                
+                evidenceImageInput.addEventListener("change", (e) => {
+                    if (e.target.files && e.target.files.length > 0) {
+                        const reader = new FileReader();
+                        reader.onload = function(evt) {
+                            evidenceImagePreview.src = evt.target.result;
+                            evidenceImagePreview.style.display = "block";
+                            evidenceImagePlaceholder.style.display = "none";
+                            evidenceImageDropzone.style.padding = "8px";
+                        };
+                        reader.readAsDataURL(e.target.files[0]);
+                    }
+                });
+            }
+
+            document.querySelector("#evidenceForm")?.addEventListener("submit", async e => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const type = form.type.value;
+                const desc = form.desc.value;
+                const fileInput = form.image;
+                
+                let imageData = null;
+                if(fileInput.files.length > 0) {
+                    imageData = await resizeImage(fileInput.files[0]);
+                }
+                
+                state.evidence[type].push({
+                    date: new Date().toLocaleDateString("vi-VN"),
+                    desc: desc,
+                    image: imageData
+                });
+                save("evidence", state.evidence);
+                render();
+            });
+
+            // AI Scan Fertilizer
+            document.querySelector("#btnScanFert")?.addEventListener("click", async () => {
+                const fileInput = document.querySelector("#evidenceForm input[name='image']");
+                const status = document.querySelector("#scanStatus");
+                const descInput = document.querySelector("#evidenceForm input[name='desc']");
+                
+                if(!fileInput.files.length) return showMessage("Vui lòng chụp ảnh bao phân bón lên trước!");
+                
+                status.textContent = "⏳ AI đang phân tích ảnh...";
+                try {
+                    const base64 = await toBase64(fileInput.files[0]);
+                    const prompt = "Đây là ảnh vỏ bao phân bón. Hãy trích xuất: Tên loại phân, thành phần NPK chính, và công dụng tóm tắt. Trả lời cực kỳ ngắn gọn 1 câu để làm mô tả nhật ký.";
+                    const result = await callGeminiVision(prompt, base64);
+                    descInput.value = result;
+                    status.textContent = "✅ Quét thành công! Bạn có thể lưu nhật ký.";
+                } catch(err) {
+                    status.textContent = "❌ Lỗi: " + err.message;
+                }
+            });
+
+            // Trace Lots
+            document.querySelector("#lotForm")?.addEventListener("submit", e => {
+                e.preventDefault();
+                const data = Object.fromEntries(new FormData(e.currentTarget));
+                state.lots.push(data); save("lots", state.lots); render();
+            });
+
+            // Scan CCCD for Contract
+            document.querySelector("#btnScanCCCD")?.addEventListener("click", async () => {
+                const fileInput = document.querySelector("#cccdImage");
+                const status = document.querySelector("#cccdStatus");
+                if(!fileInput.files.length) return showMessage("Vui lòng chụp ảnh CCCD!");
+                
+                status.textContent = "⏳ AI đang đọc CCCD, vui lòng đợi...";
+                try {
+                    const base64 = await toBase64(fileInput.files[0]);
+                    const prompt = `Trích xuất thông tin từ thẻ CCCD/CMND này theo định dạng JSON chính xác sau: {"name": "Nguyễn Văn A", "dob": "dd/mm/yyyy", "id": "0123456789"}. Không trả lời thêm bất kỳ từ nào khác ngoài chuỗi JSON.`;
+                    
+                    const resultStr = await callGeminiVision(prompt, base64);
+                    const jsonMatch = resultStr.match(/\{.*\}/s);
+                    if(!jsonMatch) throw new Error("Không thể đọc được dữ liệu từ ảnh.");
+                    
+                    const data = JSON.parse(jsonMatch[0]);
+                    
+                    const birthYear = parseInt(data.dob.split("/")[2] || data.dob.split("-")[2]);
+                    const currentYear = new Date().getFullYear();
+                    const age = currentYear - birthYear;
+                    const isAdult = age >= 18;
+
+                    document.querySelector("#c_name").textContent = data.name;
+                    document.querySelector("#c_dob").textContent = data.dob;
+                    document.querySelector("#c_id").textContent = data.id;
+                    document.querySelector("#c_check").textContent = isAdult ? "ĐẠT (Trên 18 tuổi)" : "KHÔNG ĐẠT (Dưới 18 tuổi)";
+                    document.querySelector("#c_check").style.color = isAdult ? "var(--primary)" : "var(--danger)";
+                    
+                    status.textContent = "✅ Đã tạo hợp đồng thành công!";
+                } catch(err) {
+                    status.textContent = "❌ Lỗi: Không thể phân tích ảnh rõ ràng.";
+                    console.error(err);
+                }
+            });
+
+            // Chat Widget Toggle
+            document.querySelector("#toggleChat")?.addEventListener("click", () => {
+                isChatOpen = !isChatOpen;
+                document.querySelector("#chatContainer").classList.toggle("open", isChatOpen);
+                if(isChatOpen) scrollToBottomChat();
+            });
+            document.querySelector("#closeChat")?.addEventListener("click", () => {
+                isChatOpen = false;
+                document.querySelector("#chatContainer").classList.remove("open");
+            });
+
+            document.querySelector("#chatForm")?.addEventListener("submit", async e => {
+                e.preventDefault();
+                const input = e.currentTarget.question;
+                const text = input.value.trim();
+                if(!text) return;
+                
+                input.value = "";
+                state.chatHistory.push({ by: "user", text });
+                renderChatMessages();
+                
+                state.chatHistory.push({ by: "bot", text: "..." });
+                renderChatMessages();
+                
+                try {
+                    const reply = await callGeminiChat(text);
+                    state.chatHistory.pop(); 
+                    state.chatHistory.push({ by: "bot", text: reply });
+                } catch(err) {
+                    state.chatHistory.pop();
+                    state.chatHistory.push({ by: "bot", text: "Xin lỗi, tôi không thể kết nối tới máy chủ AI. Vui lòng kiểm tra lại API Key." });
+                }
+                save("chatHistory", state.chatHistory);
+                renderChatMessages();
+            });
+        }
+
+        function initMap() {
+            if(document.querySelector("#map") && !mapInstance) {
+                mapInstance = L.map('map').setView([12.6667, 108.0383], 6); 
+                L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                    attribution: 'Tiles &copy; Esri'
+                }).addTo(mapInstance);
+                
+                mapInstance.on('click', (e) => {
+                    mapPoints.push(e.latlng);
+                    if(polygonLayer) mapInstance.removeLayer(polygonLayer);
+                    polygonLayer = L.polygon(mapPoints, {color: '#166534', fillColor: '#22c55e', fillOpacity: 0.4}).addTo(mapInstance);
+                    
+                    if(mapPoints.length >= 3) {
+                        const analysisDiv = document.querySelector("#landAnalysisResult");
+                        const areaSpan = document.querySelector("#calcArea");
+                        if(analysisDiv) {
+                            analysisDiv.style.display = "block";
+                            const realArea = calculatePolygonArea(mapPoints);
+                            areaSpan.textContent = realArea;
+
+                            const areaInput = document.querySelector('input[name="area"]');
+                            if(areaInput) {
+                                areaInput.value = realArea;
+                                state.garden.area = Number(realArea);
+                                save("garden", state.garden);
+                            }
+                        }
+                    }
+                });
+
+                setTimeout(() => { mapInstance.invalidateSize(); }, 300);
+            }
+        }
+
+        // Thuật toán Shoelace tính diện tích thực (chuyển đổi hệ tọa độ Trái Đất sang Mét phẳng)
+        function calculatePolygonArea(latLngs) {
+            if (latLngs.length < 3) return 0;
+            const R = 6378137; // Bán kính Trái Đất
+            const refLat = latLngs[0].lat * Math.PI / 180;
+            
+            const pts = latLngs.map(p => {
+                const lat = p.lat * Math.PI / 180;
+                const lng = p.lng * Math.PI / 180;
+                return { x: R * lng * Math.cos(refLat), y: R * lat };
+            });
+
+            let area = 0;
+            for (let i = 0; i < pts.length; i++) {
+                const j = (i + 1) % pts.length;
+                area += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+            }
+            area = Math.abs(area / 2);
+            return (area / 10000).toFixed(2); // Chuyển sang ha
+        }
+
+        function renderChatMessages() {
+            const container = document.querySelector("#chatMessages");
+            if(!container) return;
+            container.innerHTML = state.chatHistory.map(msg => `<div class="msg ${msg.by}">${msg.text}</div>`).join("");
+            scrollToBottomChat();
+        }
+
+        function scrollToBottomChat() {
+            const container = document.querySelector("#chatMessages");
+            if(container) container.scrollTop = container.scrollHeight;
+        }
+
+        function resizeImage(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.src = e.target.result;
+                    img.onload = () => {
+                        const canvas = document.createElement("canvas");
+                        const ctx = canvas.getContext("2d");
+                        const MAX = 800;
+                        let w = img.width, h = img.height;
+                        if(w > h && w > MAX) { h *= MAX/w; w = MAX; }
+                        else if(h > MAX) { w *= MAX/h; h = MAX; }
+                        canvas.width = w; canvas.height = h;
+                        ctx.drawImage(img, 0, 0, w, h);
+                        resolve(canvas.toDataURL("image/jpeg", 0.7));
+                    }
+                }
+            });
+        }
+
+        function toBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        async function readWord(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer });
+            return result.value;
+        }
+
+        async function readPDF(file) {
+            const arrayBuffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+            let text = "";
+            for (let i = 1; i <= pdf.numPages; i++) {
+                const page = await pdf.getPage(i);
+                const content = await page.getTextContent();
+                text += content.items.map(item => item.str).join(" ") + "\n";
+            }
+            return text;
+        }
+
+        async function callGeminiChat(message) {
+            if(GEMINI_API_KEY.includes("ĐIỀN_API_KEY")) throw new Error("Chưa cấu hình API Key");
+            
+            const systemInstruction = `Bạn là chuyên gia tư vấn nông nghiệp chuẩn 4C. Giải thích dễ hiểu cho nông dân. 
+            Nếu được hỏi về chính sách, HÃY DỰA VÀO TÀI LIỆU SAU ĐỂ TRẢ LỜI: """${state.knowledgeBase}""". 
+            Nếu thông tin không có trong tài liệu, hãy trả lời: "Hệ thống chưa có thông tin này".`;
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    systemInstruction: { parts: [{ text: systemInstruction }] },
+                    contents: [{ role: "user", parts: [{ text: message }] }]
+                })
+            });
+            const data = await res.json();
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        async function callGeminiVision(prompt, base64Image) {
+            if(GEMINI_API_KEY.includes("ĐIỀN_API_KEY")) throw new Error("Chưa cấu hình API Key");
+
+            const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_API_KEY}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType: "image/jpeg", data: base64Image } }
+                        ]
+                    }]
+                })
+            });
+            const data = await res.json();
+            return data.candidates[0].content.parts[0].text;
+        }
+
+        // Khởi động ứng dụng
+        render();
+    </script>
+</body>
+</html>
